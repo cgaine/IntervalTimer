@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>Interval Timer</title>
+<style>
+  :root {
+    --bg: #f3f5f8;
+    --panel: #ffffff;
+    --panel-2: #e6eaf0;
+    --panel-3: #d5dbe4;
+    --text: #151a21;
+    --muted: #5d6877;
+    --accent: #2f7fe8;
+    --warmup: #f5a524;
+    --work: #ef4d5a;
+    --rest: #2fbf71;
+    --setrest: #3aa8c9;
+    --cooldown: #8f6cf0;
+    --done: #4f9dff;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #111418; --panel: #1b2027; --panel-2: #242b34; --panel-3: #313a46;
+      --text: #eef1f5; --muted: #8b96a5; --accent: #4f9dff;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #111418; --panel: #1b2027; --panel-2: #242b34; --panel-3: #313a46;
+    --text: #eef1f5; --muted: #8b96a5; --accent: #4f9dff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { font-size: 1.7rem; margin: 0 0 16px; font-weight: 650; letter-spacing: .01em; }
+  .hidden { display: none !important; }
+
+  /* ---------- Setup ---------- */
+  .group { background: var(--panel); border-radius: var(--radius); padding: 4px 14px; margin-bottom: 14px; }
+  .row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 0; border-bottom: 1px solid var(--panel-2);
+  }
+  .row:last-child { border-bottom: none; }
+  .row label { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; line-height: 1.25; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .stepper { display: flex; align-items: center; gap: 6px; flex: none; }
+  .stepper button {
+    width: 54px; height: 54px; border-radius: 12px; border: none;
+    background: var(--panel-2); color: var(--text); font-size: 1.8rem; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .stepper button:active { background: var(--panel-3); }
+  .stepper output {
+    min-width: 70px; text-align: center; font-variant-numeric: tabular-nums;
+    font-size: 1.35rem; font-weight: 650;
+  }
+  .summary {
+    display: flex; justify-content: space-between; color: var(--muted);
+    margin: 4px 4px 18px; font-size: 1.1rem;
+  }
+  .summary strong { color: var(--text); font-variant-numeric: tabular-nums; }
+  .toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; font-size: 1.1rem; }
+  .toggles label {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    padding: 14px 6px; background: var(--panel); border-radius: var(--radius); cursor: pointer;
+  }
+  .warning-row {
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--panel); border-radius: var(--radius); padding: 14px;
+    margin-bottom: 20px; font-size: 1.15rem;
+  }
+  /* Radio buttons drawn as a segmented control. */
+  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--panel-2); border-radius: 12px; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented span {
+    display: flex; align-items: center; justify-content: center; min-height: 50px;
+    border-radius: 9px; font-size: 1.1rem; font-weight: 600; color: var(--muted); cursor: pointer;
+    transition: background .2s ease, color .2s ease;
+  }
+  .segmented input:checked + span { background: var(--accent); color: #fff; }
+  .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Checkboxes drawn as sliding on/off switches. */
+  .toggles input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; margin: 0; flex: none;
+    width: 56px; height: 32px; border-radius: 999px; position: relative; cursor: pointer;
+    background: var(--panel-3); transition: background .2s ease;
+  }
+  .toggles input[type="checkbox"]::before {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35);
+    transition: transform .2s ease;
+  }
+  .toggles input[type="checkbox"]:checked { background: var(--accent); }
+  .toggles input[type="checkbox"]:checked::before { transform: translateX(24px); }
+  .toggles input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn {
+    display: block; width: 100%; padding: 22px; border: none; border-radius: var(--radius);
+    font-size: 1.4rem; font-weight: 650; cursor: pointer; touch-action: manipulation;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:disabled { opacity: .4; cursor: default; }
+
+  /* ---------- Run ---------- */
+  #run {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    background: var(--phase, var(--panel)); transition: background .35s ease; color: #fff;
+    padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
+  }
+  .run-top { display: flex; justify-content: space-between; font-size: 1.2rem; opacity: .9; font-variant-numeric: tabular-nums; }
+  .run-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  #phaseName { font-size: clamp(2.6rem, 13vw, 5rem); line-height: 1.05; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
+  #phaseDetail { font-size: 1.3rem; opacity: .85; margin-top: 6px; min-height: 1.4em; }
+  #clock {
+    font-size: clamp(7rem, 38vw, 16rem); font-weight: 750; line-height: 1;
+    font-variant-numeric: tabular-nums; margin: 18px 0 10px;
+  }
+  #clock.len5 { font-size: clamp(5.5rem, 28vw, 13rem); }
+  #clock.len6 { font-size: clamp(4.5rem, 22vw, 11rem); }
+  #nextUp { font-size: 1.2rem; opacity: .8; min-height: 1.3em; }
+  .controls { display: flex; gap: 10px; margin-top: 20px; }
+  .controls button {
+    flex: 1; padding: 38px 8px; border: none; border-radius: var(--radius);
+    background: rgba(0,0,0,.28); color: #fff; font-size: 1.3rem; font-weight: 650; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .controls button.main { flex: 1.6; background: rgba(255,255,255,.92); color: #111; }
+</style>
+</head>
+<body>
+<main id="setup">
+  <h1>Interval Timer</h1>
+
+  <div class="group" id="fields"></div>
+
+  <div class="summary">
+    <span>Total time <strong id="totalTime">0:00</strong></span>
+    <span>Intervals <strong id="totalIntervals">0</strong></span>
+  </div>
+
+  <div class="toggles">
+    <label><span>Sound</span><input type="checkbox" role="switch" id="optSound" checked></label>
+    <label><span>Voice</span><input type="checkbox" role="switch" id="optVoice"></label>
+    <label><span>Vibrate</span><input type="checkbox" role="switch" id="optVibrate" checked></label>
+  </div>
+  <div class="warning-row" role="radiogroup" aria-labelledby="warningLabel">
+    <span id="warningLabel">Warning beeps</span>
+    <div class="segmented">
+      <label><input type="radio" name="warning" value="3"><span>3-2-1</span></label>
+      <label><input type="radio" name="warning" value="5"><span>At 5s</span></label>
+      <label><input type="radio" name="warning" value="off"><span>Off</span></label>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" id="startBtn">Start</button>
+</main>
+
+<section id="run" class="hidden">
+  <div class="run-top">
+    <span id="setLabel"></span>
+    <span id="elapsedLabel"></span>
+  </div>
+  <div class="run-center">
+    <div id="phaseName"></div>
+    <div id="phaseDetail"></div>
+    <div id="clock">0:00</div>
+    <div id="nextUp"></div>
+  </div>
+  <div class="controls">
+    <button id="stopBtn">Stop</button>
+    <button id="pauseBtn" class="main">Pause</button>
+  </div>
+</section>
+
+<script>
+(() => {
+  const STORAGE_KEY = 'intervalTimer.settings.v1';
+
+  // Field definitions. Time fields move in 5-second steps; counts move by 1.
+  const FIELDS = [
+    { key: 'warmup',   label: 'Warm-up',           color: 'var(--warmup)',   type: 'time',  min: 0, def: 60 },
+    { key: 'work',     label: 'Work',              color: 'var(--work)',     type: 'time',  min: 5, def: 30 },
+    { key: 'rest',     label: 'Rest',              color: 'var(--rest)',     type: 'time',  min: 0, def: 15 },
+    { key: 'intervals',label: 'Intervals per set', color: 'var(--muted)',    type: 'count', min: 1, def: 8 },
+    { key: 'sets',     label: 'Sets',              color: 'var(--muted)',    type: 'count', min: 1, def: 3 },
+    { key: 'setRest',  label: 'Rest between sets', color: 'var(--setrest)',  type: 'time',  min: 0, def: 60 },
+    { key: 'cooldown', label: 'Cool-down',         color: 'var(--cooldown)', type: 'time',  min: 0, def: 60 },
+  ];
+  const STEP = 5;
+  const MAX_TIME = 60 * 60;
+  const MAX_COUNT = 99;
+
+  const $ = id => document.getElementById(id);
+  const fmt = s => {
+    s = Math.max(0, Math.round(s));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
+  };
+
+  // ---------- Settings persistence ----------
+  function loadSettings() {
+    const s = { sound: true, voice: false, vibrate: true, warning: '3' };
+    FIELDS.forEach(f => s[f.key] = f.def);
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      for (const k in s) if (typeof saved[k] === typeof s[k]) s[k] = saved[k];
+    } catch (e) { /* storage unavailable; use defaults */ }
+    if (!['3', '5', 'off'].includes(s.warning)) s.warning = '3';
+    return s;
+  }
+  function saveSettings() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(settings)); } catch (e) {}
+  }
+  const settings = loadSettings();
+
+  // ---------- Setup UI ----------
+  const fieldsEl = $('fields');
+  FIELDS.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <label><span class="dot" style="background:${f.color}"></span>${f.label}</label>
+      <div class="stepper">
+        <button type="button" data-dir="-1" aria-label="Decrease ${f.label}">−</button>
+        <output id="out-${f.key}"></output>
+        <button type="button" data-dir="1" aria-label="Increase ${f.label}">+</button>
+      </div>`;
+    row.querySelectorAll('button').forEach(btn => attachRepeat(btn, () => {
+      const step = f.type === 'time' ? STEP : 1;
+      const max = f.type === 'time' ? MAX_TIME : MAX_COUNT;
+      const v = settings[f.key] + step * Number(btn.dataset.dir);
+      settings[f.key] = Math.min(max, Math.max(f.min, v));
+      renderSetup();
+      saveSettings();
+    }));
+    fieldsEl.appendChild(row);
+  });
+
+  // Press-and-hold to repeat, accelerating.
+  function attachRepeat(btn, fn) {
+    let timer = null;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      fn();
+      let delay = 400;
+      const tick = () => { fn(); delay = Math.max(60, delay * 0.8); timer = setTimeout(tick, delay); };
+      timer = setTimeout(tick, delay);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+    btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
+  }
+
+  ['sound', 'voice', 'vibrate'].forEach(k => {
+    const el = $('opt' + k[0].toUpperCase() + k.slice(1));
+    el.checked = settings[k];
+    el.addEventListener('change', () => { settings[k] = el.checked; saveSettings(); });
+  });
+  document.querySelectorAll('input[name="warning"]').forEach(el => {
+    el.checked = el.value === settings.warning;
+    el.addEventListener('change', () => { settings.warning = el.value; saveSettings(); });
+  });
+
+  function renderSetup() {
+    FIELDS.forEach(f => {
+      const v = settings[f.key];
+      $('out-' + f.key).textContent = f.type === 'time' ? (v === 0 ? 'Off' : fmt(v)) : v;
+    });
+    const plan = buildPlan();
+    $('totalTime').textContent = fmt(plan.reduce((a, p) => a + p.duration, 0));
+    $('totalIntervals').textContent = settings.intervals * settings.sets;
+  }
+
+  // ---------- Plan ----------
+  function buildPlan() {
+    const s = settings, plan = [];
+    if (s.warmup > 0) plan.push({ type: 'warmup', name: 'Warm-up', duration: s.warmup });
+    for (let set = 1; set <= s.sets; set++) {
+      for (let i = 1; i <= s.intervals; i++) {
+        plan.push({ type: 'work', name: 'Work', duration: s.work, set, interval: i });
+        const lastInSet = i === s.intervals;
+        if (!lastInSet && s.rest > 0) plan.push({ type: 'rest', name: 'Rest', duration: s.rest, set, interval: i });
+      }
+      if (set < s.sets) {
+        // Fall back to the normal rest if no set rest is configured.
+        const d = s.setRest > 0 ? s.setRest : s.rest;
+        if (d > 0) plan.push({ type: 'setrest', name: 'Set Rest', duration: d, set });
+      }
+    }
+    if (s.cooldown > 0) plan.push({ type: 'cooldown', name: 'Cool-down', duration: s.cooldown });
+    return plan;
+  }
+
+  // ---------- Audio / feedback ----------
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(freq = 880, dur = 0.12, count = 1, vol = 0.5) {
+    if (!settings.sound || !audioCtx) return;
+    for (let i = 0; i < count; i++) {
+      const t = audioCtx.currentTime + i * (dur + 0.08);
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.02);
+    }
+  }
+  function say(text) {
+    if (!settings.voice || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+  }
+  function vibrate(pattern) {
+    if (settings.vibrate && navigator.vibrate) navigator.vibrate(pattern);
+  }
+
+  let wakeLock = null;
+  async function requestWakeLock() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.running && !state.paused) requestWakeLock();
+  });
+
+  // ---------- Runner ----------
+  const state = { plan: [], index: 0, phaseEnd: 0, remainingMs: 0, running: false, paused: false, lastSec: null, raf: null, totalMs: 0 };
+
+  function start() {
+    ensureAudio();
+    state.plan = buildPlan();
+    state.totalMs = state.plan.reduce((a, p) => a + p.duration, 0) * 1000;
+    state.running = true;
+    state.paused = false;
+    $('setup').classList.add('hidden');
+    $('run').classList.remove('hidden');
+    $('pauseBtn').textContent = 'Pause';
+    requestWakeLock();
+    enterPhase(0);
+    loop();
+  }
+
+  function enterPhase(i) {
+    state.index = i;
+    if (i >= state.plan.length) return finish();
+    const p = state.plan[i];
+    state.remainingMs = p.duration * 1000;
+    state.phaseEnd = performance.now() + state.remainingMs;
+    state.lastSec = null;
+
+    document.getElementById('run').style.setProperty('--phase', `var(--${p.type})`);
+    $('phaseName').textContent = p.name;
+    $('phaseDetail').textContent =
+      p.type === 'work' ? `Interval ${p.interval} of ${settings.intervals}` :
+      p.type === 'rest' ? `Next: interval ${p.interval + 1} of ${settings.intervals}` :
+      p.type === 'setrest' ? `Set ${p.set} complete` : '';
+    $('setLabel').textContent = p.set ? `Set ${p.set} / ${settings.sets}` : '';
+
+    const next = state.plan[i + 1];
+    $('nextUp').textContent = next ? `Up next: ${next.name} · ${fmt(next.duration)}` : 'Last one!';
+
+    if (p.type === 'work') { beep(523, 0.25); vibrate([200]); }
+    else { beep(330, 0.25); vibrate([100, 80, 100]); }
+    say(p.type === 'setrest' ? 'Set rest' : p.name);
+  }
+
+  function finish() {
+    state.running = false;
+    cancelAnimationFrame(state.raf);
+    document.getElementById('run').style.setProperty('--phase', 'var(--done)');
+    $('phaseName').textContent = 'Done!';
+    $('phaseDetail').textContent = `${settings.sets} sets · ${settings.intervals * settings.sets} intervals`;
+    setClock(fmt(state.totalMs / 1000));
+    $('nextUp').textContent = 'Total time';
+    $('setLabel').textContent = '';
+    $('pauseBtn').textContent = 'Restart';
+    beep(440, 0.18, 3);
+    vibrate([300, 100, 300, 100, 300]);
+    say('Workout complete');
+    releaseWakeLock();
+  }
+
+  function loop() {
+    cancelAnimationFrame(state.raf);
+    const tick = () => {
+      if (!state.running) return;
+      if (!state.paused) {
+        state.remainingMs = state.phaseEnd - performance.now();
+        if (state.remainingMs <= 0) { enterPhase(state.index + 1); if (!state.running) return; }
+      }
+      render();
+      state.raf = requestAnimationFrame(tick);
+    };
+    state.raf = requestAnimationFrame(tick);
+  }
+
+  // Shrink the clock for longer readouts (10:00+, 1:00:00+) so it never overflows.
+  function setClock(text) {
+    const el = $('clock');
+    el.textContent = text;
+    el.classList.toggle('len5', text.length === 5);
+    el.classList.toggle('len6', text.length >= 6);
+  }
+
+  function render() {
+    const p = state.plan[state.index];
+    if (!p) return;
+    const secLeft = Math.ceil(state.remainingMs / 1000);
+    setClock(fmt(secLeft));
+
+    // Warning before the phase ends: 3-2-1 pips, or a single pip at 5 seconds.
+    if (secLeft !== state.lastSec) {
+      if (state.lastSec !== null && !state.paused) {
+        if (settings.warning === '3' && secLeft >= 1 && secLeft <= 3) beep(392, 0.1);
+        else if (settings.warning === '5' && secLeft === 5) beep(392, 0.06, 2, 0.25);
+      }
+      state.lastSec = secLeft;
+    }
+
+    const durMs = p.duration * 1000;
+    const doneBefore = state.plan.slice(0, state.index).reduce((a, x) => a + x.duration, 0) * 1000;
+    const elapsed = doneBefore + (durMs - state.remainingMs);
+    $('elapsedLabel').textContent = `${fmt(elapsed / 1000)} / ${fmt(state.totalMs / 1000)}`;
+  }
+
+  function togglePause() {
+    if (!state.running) return start(); // "Restart" after finish
+    ensureAudio();
+    if (state.paused) {
+      state.phaseEnd = performance.now() + state.remainingMs;
+      state.paused = false;
+      $('pauseBtn').textContent = 'Pause';
+      requestWakeLock();
+    } else {
+      state.paused = true;
+      $('pauseBtn').textContent = 'Resume';
+      releaseWakeLock();
+    }
+  }
+
+  function stop() {
+    state.running = false;
+    cancelAnimationFrame(state.raf);
+    releaseWakeLock();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    $('run').classList.add('hidden');
+    $('setup').classList.remove('hidden');
+  }
+
+  $('startBtn').addEventListener('click', start);
+  $('pauseBtn').addEventListener('click', togglePause);
+  $('stopBtn').addEventListener('click', stop);
+  document.addEventListener('keydown', e => {
+    if ($('run').classList.contains('hidden')) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'Escape') stop();
+  });
+
+  renderSetup();
+})();
+</script>
+</body>
+</html>
