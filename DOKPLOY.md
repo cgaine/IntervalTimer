@@ -34,8 +34,6 @@ docker run --rm -p 8080:80 intervaltimer   # http://localhost:8080
 
 ## Retiring Azure
 
-The Azure deploy workflow has been removed. To finish cleaning up:
-
-1. Delete `provision-app-env.sh` and `prod.sh` (only used to set up Azure).
-2. Delete the Azure resource group (`az group delete -n IntervalTimer`) and the `prod`
-   GitHub Environment (it holds the old `AZURE_STATIC_WEB_APPS_API_TOKEN`).
+The Azure deploy workflow and provisioning scripts have been removed. To finish cleaning up,
+delete the Azure resource group (`az group delete -n IntervalTimer`) and the `prod` GitHub
+Environment (it holds the old `AZURE_STATIC_WEB_APPS_API_TOKEN`).
