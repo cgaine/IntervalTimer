@@ -34,10 +34,6 @@ docker run --rm -p 8080:80 intervaltimer   # http://localhost:8080
 
 ## Retiring Azure
 
-Once the Dokploy domain works and DNS points at the VPS:
-
-1. Delete `.github/workflows/deploy.yml`, `provision-app-env.sh` and `prod.sh`.
-2. Delete the Azure resource group (`az group delete -n IntervalTimer`) and the `prod`
-   GitHub Environment (it holds the old `AZURE_STATIC_WEB_APPS_API_TOKEN`).
-
-Until then both deploys run side by side on each push to `main`.
+The Azure deploy workflow and provisioning scripts have been removed. To finish cleaning up,
+delete the Azure resource group (`az group delete -n IntervalTimer`) and the `prod` GitHub
+Environment (it holds the old `AZURE_STATIC_WEB_APPS_API_TOKEN`).
